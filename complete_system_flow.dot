@@ -1,0 +1,288 @@
+digraph MultiAgentRAGSystem {
+    // Graph properties
+    rankdir=TB;
+    compound=true;
+    fontname="Arial";
+    fontsize=14;
+    node [fontname="Arial", fontsize=12];
+    edge [fontname="Arial", fontsize=10];
+    
+    // Color scheme
+    bgcolor="white";
+    
+    // User node
+    User [
+        label="👤 USER\nEnters Query",
+        shape=box,
+        style="filled,rounded",
+        fillcolor="#E3F2FD",
+        color="#1976D2",
+        penwidth=2
+    ];
+    
+    // Coordinator cluster
+    subgraph cluster_coordinator {
+        label="🎯 COORDINATOR";
+        style="filled,rounded";
+        fillcolor="#FFF9C4";
+        color="#F57C00";
+        penwidth=2;
+        
+        CheckCache [
+            label="1. Check Vector DB\nSemantic Search",
+            shape=box,
+            style="filled,rounded",
+            fillcolor="#FFFFFF",
+            color="#F57C00"
+        ];
+        
+        CacheDecision [
+            label="Cache Hit?\nSimilarity ≥ 90%",
+            shape=diamond,
+            style="filled",
+            fillcolor="#FFE082",
+            color="#F57C00"
+        ];
+        
+        RouteQuery [
+            label="2. Route Query\nLLM Analysis",
+            shape=box,
+            style="filled,rounded",
+            fillcolor="#FFFFFF",
+            color="#F57C00"
+        ];
+        
+        PipelineDecision [
+            label="Query Type?",
+            shape=diamond,
+            style="filled",
+            fillcolor="#FFE082",
+            color="#F57C00"
+        ];
+    }
+    
+    // WEB Pipeline cluster
+    subgraph cluster_web {
+        label="🌐 WEB PIPELINE (Information/News)";
+        style="filled,rounded";
+        fillcolor="#E8F5E9";
+        color="#388E3C";
+        penwidth=2;
+        
+        Agent1 [
+            label="🔍 AGENT 1\nURL Finder\n\n• Analyze Intent (LLM)\n• Generate Search Queries\n• Web Search (DuckDuckGo)\n• Find URLs\n• Format as MCP",
+            shape=box,
+            style="filled,rounded",
+            fillcolor="#FFFFFF",
+            color="#388E3C"
+        ];
+        
+        Agent2 [
+            label="📡 AGENT 2\nMCP Content Fetcher\n\n• Receive MCP URLs\n• Fetch via Protocol\n• Parse HTML\n• Extract Content\n• Generate Answer (LLM)",
+            shape=box,
+            style="filled,rounded",
+            fillcolor="#FFFFFF",
+            color="#388E3C"
+        ];
+    }
+    
+    // CODE Pipeline cluster
+    subgraph cluster_code {
+        label="💻 CODE PIPELINE (Code Generation)";
+        style="filled,rounded";
+        fillcolor="#F3E5F5";
+        color="#7B1FA2";
+        penwidth=2;
+        
+        Agent3 [
+            label="🔬 AGENT 3\nCode Researcher\n\n• Analyze Problem\n• Research Best Practices\n• Find Algorithms\n• Identify Patterns\n• Recommend Approach",
+            shape=box,
+            style="filled,rounded",
+            fillcolor="#FFFFFF",
+            color="#7B1FA2"
+        ];
+        
+        Agent4 [
+            label="📋 AGENT 4\nCode Planner\n\n• Use Research\n• Create Step Plan\n• Define Structure\n• Specify I/O\n• Implementation Order",
+            shape=box,
+            style="filled,rounded",
+            fillcolor="#FFFFFF",
+            color="#7B1FA2"
+        ];
+        
+        Agent5 [
+            label="💻 AGENT 5\nCode Generator\n\n• Follow Plan\n• Write Code\n• Add Comments\n• Usage Examples\n• Testing",
+            shape=box,
+            style="filled,rounded",
+            fillcolor="#FFFFFF",
+            color="#7B1FA2"
+        ];
+    }
+    
+    // Vector Database cluster
+    subgraph cluster_vectordb {
+        label="🗄️ VECTOR DATABASE (ChromaDB)";
+        style="filled,rounded";
+        fillcolor="#FCE4EC";
+        color="#C2185B";
+        penwidth=2;
+        
+        VectorDB [
+            label="ChromaDB Storage\n\n• Embed Query (384-dim)\n• Store Answer\n• Store Metadata\n• HNSW Index\n• Semantic Search",
+            shape=cylinder,
+            style="filled",
+            fillcolor="#FFFFFF",
+            color="#C2185B"
+        ];
+    }
+    
+    // LLM cluster
+    subgraph cluster_llm {
+        label="🧠 LLM ENGINE";
+        style="filled,rounded";
+        fillcolor="#E0F2F1";
+        color="#00796B";
+        penwidth=2;
+        
+        Ollama [
+            label="Ollama + Mistral 7B\n\n• Intent Analysis\n• Content Generation\n• Code Generation\n• Answer Synthesis",
+            shape=box3d,
+            style="filled",
+            fillcolor="#FFFFFF",
+            color="#00796B"
+        ];
+    }
+    
+    // Response nodes
+    CachedResponse [
+        label="✨ CACHED RESPONSE\n(<1 second)\n\nReturn stored answer",
+        shape=box,
+        style="filled,rounded",
+        fillcolor="#C8E6C9",
+        color="#388E3C",
+        penwidth=2
+    ];
+    
+    WebResponse [
+        label="🌐 WEB RESPONSE\n(10-20 seconds)\n\nAnswer + Sources",
+        shape=box,
+        style="filled,rounded",
+        fillcolor="#C8E6C9",
+        color="#388E3C",
+        penwidth=2
+    ];
+    
+    CodeResponse [
+        label="💻 CODE RESPONSE\n(20-30 seconds)\n\nResearch + Plan + Code",
+        shape=box,
+        style="filled,rounded",
+        fillcolor="#E1BEE7",
+        color="#7B1FA2",
+        penwidth=2
+    ];
+    
+    FinalResponse [
+        label="📤 RESPONSE TO USER",
+        shape=box,
+        style="filled,rounded",
+        fillcolor="#E3F2FD",
+        color="#1976D2",
+        penwidth=2
+    ];
+    
+    // External tools
+    DuckDuckGo [
+        label="🔎 DuckDuckGo\nWeb Search API",
+        shape=note,
+        style="filled",
+        fillcolor="#FFF59D",
+        color="#F57F17"
+    ];
+    
+    MCP [
+        label="🔌 MCP Protocol\nContent Fetching",
+        shape=note,
+        style="filled",
+        fillcolor="#FFF59D",
+        color="#F57F17"
+    ];
+    
+    // Main flow edges
+    User -> CheckCache [label="Query", penwidth=2, color="#1976D2"];
+    
+    CheckCache -> CacheDecision [penwidth=2];
+    
+    CacheDecision -> CachedResponse [label="YES\n≥90% similar", color="#4CAF50", penwidth=2];
+    CacheDecision -> RouteQuery [label="NO\n<90% similar", color="#FF9800", penwidth=2];
+    
+    RouteQuery -> PipelineDecision [penwidth=2];
+    
+    PipelineDecision -> Agent1 [label="WEB\n(Info/News/Facts)", color="#388E3C", penwidth=2];
+    PipelineDecision -> Agent3 [label="CODE\n(Generate Code)", color="#7B1FA2", penwidth=2];
+    
+    // WEB Pipeline flow
+    Agent1 -> DuckDuckGo [style=dashed, color="#757575"];
+    DuckDuckGo -> Agent1 [style=dashed, color="#757575"];
+    
+    Agent1 -> Agent2 [label="MCP URLs", color="#388E3C", penwidth=2];
+    
+    Agent2 -> MCP [style=dashed, color="#757575"];
+    MCP -> Agent2 [style=dashed, color="#757575"];
+    
+    Agent2 -> WebResponse [color="#388E3C", penwidth=2];
+    
+    // CODE Pipeline flow
+    Agent3 -> Agent4 [label="Research", color="#7B1FA2", penwidth=2];
+    Agent4 -> Agent5 [label="Plan", color="#7B1FA2", penwidth=2];
+    Agent5 -> CodeResponse [color="#7B1FA2", penwidth=2];
+    
+    // LLM connections (dotted lines)
+    Ollama -> CheckCache [style=dotted, color="#00796B", label="embedding"];
+    Ollama -> RouteQuery [style=dotted, color="#00796B", label="classify"];
+    Ollama -> Agent1 [style=dotted, color="#00796B", label="intent"];
+    Ollama -> Agent2 [style=dotted, color="#00796B", label="synthesize"];
+    Ollama -> Agent3 [style=dotted, color="#00796B", label="research"];
+    Ollama -> Agent4 [style=dotted, color="#00796B", label="plan"];
+    Ollama -> Agent5 [style=dotted, color="#00796B", label="generate"];
+    
+    // Vector DB connections
+    CachedResponse -> VectorDB [style=dashed, dir=back, color="#C2185B", label="retrieve"];
+    WebResponse -> VectorDB [color="#C2185B", label="store"];
+    CodeResponse -> VectorDB [color="#C2185B", label="store"];
+    
+    // Final response
+    CachedResponse -> FinalResponse [penwidth=2, color="#4CAF50"];
+    WebResponse -> FinalResponse [penwidth=2, color="#388E3C"];
+    CodeResponse -> FinalResponse [penwidth=2, color="#7B1FA2"];
+    
+    FinalResponse -> User [label="Display Result", penwidth=2, color="#1976D2"];
+    
+    // Legend
+    subgraph cluster_legend {
+        label="📊 LEGEND";
+        style="filled,rounded";
+        fillcolor="#FAFAFA";
+        color="#424242";
+        
+        legend_cached [label="Cached Path: <1s ⚡", shape=plaintext];
+        legend_web [label="WEB Pipeline: 10-20s", shape=plaintext];
+        legend_code [label="CODE Pipeline: 20-30s", shape=plaintext];
+        legend_llm [label="LLM Usage: Dotted", shape=plaintext];
+        legend_storage [label="Vector DB: Dashed", shape=plaintext];
+        
+        legend_cached -> legend_web [style=invis];
+        legend_web -> legend_code [style=invis];
+        legend_code -> legend_llm [style=invis];
+        legend_llm -> legend_storage [style=invis];
+    }
+    
+    // Statistics box
+    Stats [
+        label="📈 PERFORMANCE\n━━━━━━━━━━━━━━━\nCache Hit: 30-40%\nWeb Query: 10-20s\nCode Query: 20-30s\nCached Query: <1s\nSpeedup: 15-30x",
+        shape=box,
+        style="filled,rounded",
+        fillcolor="#FFFDE7",
+        color="#F57F17",
+        penwidth=2
+    ];
+}
