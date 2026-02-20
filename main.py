@@ -8,6 +8,7 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.markdown import Markdown
 from rich.table import Table
+from typing import Dict
 from rich import box
 from logger import logger
 from config import config
