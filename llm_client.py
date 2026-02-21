@@ -60,8 +60,50 @@ class LLMClient:
                 )
                 
                 if response.status_code != 200:
-                    raise Exception(f"Ollama API error: {response.status_code} - {response.text}")
-                
+                    # Provide clearer guidance when the model fails due to memory
+                    body = response.text or ""
+                    if "memory" in body.lower() or "requires more system memory" in body.lower():
+                        # Try configured fallback models automatically
+                        fallback_models = getattr(config, "FALLBACK_OLLAMA_MODELS", []) or []
+                        if fallback_models:
+                            logger.warning(
+                                f"Model {self.model} appears to require more memory. Trying fallbacks: {fallback_models}"
+                            )
+                            for fm in fallback_models:
+                                try:
+                                    logger.info(f"Attempting generation with fallback model: {fm}")
+                                    with httpx.Client(timeout=self.timeout) as client2:
+                                        response2 = client2.post(
+                                            f"{self.base_url}/api/chat",
+                                            json={
+                                                "model": fm,
+                                                "messages": messages,
+                                                "stream": False,
+                                                "options": {
+                                                    "temperature": temperature,
+                                                    "num_predict": max_tokens
+                                                }
+                                            }
+                                        )
+
+                                        if response2.status_code == 200:
+                                            result2 = response2.json()
+                                            # Switch to the working fallback model for subsequent calls
+                                            self.model = fm
+                                            logger.info(f"Switched to fallback model: {fm}")
+                                            return result2["message"]["content"]
+                                        else:
+                                            logger.warning(f"Fallback model {fm} failed: {response2.status_code} - {response2.text}")
+                                except Exception as e:
+                                    logger.warning(f"Error trying fallback model {fm}: {e}")
+
+                        raise Exception(
+                            f"Ollama API error: {response.status_code} - {body}\n"
+                            "The selected model may require more system RAM than is available. "
+                            "Consider selecting a smaller model in config.py or increasing the host memory."
+                        )
+                    raise Exception(f"Ollama API error: {response.status_code} - {body}")
+
                 result = response.json()
                 return result["message"]["content"]
                 

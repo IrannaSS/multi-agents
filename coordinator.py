@@ -118,10 +118,32 @@ Respond with ONLY one word: WEB or CODE"""
         
         if agent1_result["status"] != "success":
             return agent1_result
-        
+
+        # If Agent1 found no URLs, fallback to answering directly via LLM
+        mcp_urls = agent1_result.get("mcp_urls", [])
+        if not mcp_urls:
+            logger.info("No URLs found by Agent1 — falling back to direct LLM answer")
+            try:
+                answer = llm.generate(query, temperature=0.2, max_tokens=400)
+                return {
+                    "agent": "Agent1_URLFinder",
+                    "status": "success",
+                    "query": query,
+                    "answer": answer,
+                    "sources": [],
+                    "pipeline": "WEB"
+                }
+            except Exception as e:
+                logger.error(f"Error generating fallback LLM answer: {e}")
+                return {
+                    "agent": "Agent1_URLFinder",
+                    "status": "error",
+                    "error": str(e)
+                }
+
         # Agent 2: Fetch content and generate answer
         agent2_result = self.agent2.process(agent1_result)
-        
+
         return agent2_result
     
     def execute_code_pipeline(self, query: str, context: list) -> Dict:

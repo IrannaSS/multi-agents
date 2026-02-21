@@ -64,6 +64,16 @@ class VectorDatabase:
             Conversation ID
         """
         try:
+            # Do not store clearly failed/generated-error answers in the DB
+            if not answer or not str(answer).strip():
+                logger.warning("Not storing empty answer in vector DB")
+                return None
+
+            lowered = str(answer).lower()
+            error_indicators = ["error generating", "ollama api error", "error:", "timed out", "cannot connect to ollama"]
+            if any(ind in lowered for ind in error_indicators):
+                logger.warning("Not storing answer that looks like an error in vector DB")
+                return None
             # Generate unique ID
             conv_id = f"conv_{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}"
             
@@ -76,6 +86,23 @@ class VectorDatabase:
                 "timestamp": datetime.now().isoformat(),
                 **(metadata or {})
             }
+
+            # Sanitize metadata: remove keys with empty lists or None values
+            cleaned = {}
+            removed_keys = []
+            for k, v in conv_metadata.items():
+                if v is None:
+                    removed_keys.append(k)
+                    continue
+                if isinstance(v, list) and len(v) == 0:
+                    removed_keys.append(k)
+                    continue
+                cleaned[k] = v
+
+            if removed_keys:
+                logger.debug(f"Removed empty metadata keys before storing: {removed_keys}")
+
+            conv_metadata = cleaned
             
             # Store in ChromaDB
             self.collection.add(
@@ -102,22 +129,31 @@ class VectorDatabase:
     ) -> List[Dict]:
         """
         Search for similar past conversations
-        
+
         Args:
             query: Current user query
             n_results: Number of results to return
-        
+
         Returns:
             List of similar conversations with similarity scores
         """
         try:
+            # If DB is empty, return immediately
+            total = self.collection.count()
+            if total == 0:
+                return []
+
+            # Ensure at least 1 result is requested and no more than collection size
+            requested = max(1, int(n_results))
+            requested = min(requested, total)
+
             # Embed the query
             query_embedding = self.embed_text(query)
             
             # Search ChromaDB
             results = self.collection.query(
                 query_embeddings=[query_embedding],
-                n_results=min(n_results, self.collection.count()),
+                n_results=requested,
                 include=["documents", "metadatas", "distances"]
             )
             
@@ -224,3 +260,41 @@ class VectorDatabase:
         except Exception as e:
             logger.error(f"Error clearing database: {e}")
             raise
+
+    def remove_error_conversations(self) -> int:
+        """
+        Remove conversations that look like error responses (e.g., contain Ollama errors or timeouts).
+
+        Returns:
+            Number of conversations removed
+        """
+        try:
+            # Try to fetch all documents
+            all_docs = self.collection.get(include=["ids", "documents", "metadatas"])
+            ids = all_docs.get("ids", [[]])[0]
+            docs = all_docs.get("documents", [[]])[0]
+
+            if not ids:
+                logger.info("No conversations found to scan for errors.")
+                return 0
+
+            to_delete = []
+            error_indicators = ["ollama api error", "error generating", "timed out", "model requires more system memory", "cannot connect to ollama"]
+
+            for cid, doc in zip(ids, docs):
+                text = (doc or "").lower()
+                if any(ind in text for ind in error_indicators):
+                    to_delete.append(cid)
+
+            if not to_delete:
+                logger.info("No error-like conversations found.")
+                return 0
+
+            # Delete identified conversations
+            self.collection.delete(ids=to_delete)
+            logger.info(f"Removed {len(to_delete)} error-like conversations from the DB")
+            return len(to_delete)
+
+        except Exception as e:
+            logger.error(f"Error removing error conversations: {e}")
+            return 0

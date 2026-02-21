@@ -45,15 +45,71 @@ class MCPFetcherAgent:
             logger.info(f"📡 Fetching: {url[:80]}...")
             
             headers = {
-                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+                "Accept-Language": "en-US,en;q=0.9",
+                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
             }
-            
-            with httpx.Client(timeout=config.MCP_FETCH_TIMEOUT, follow_redirects=True) as client:
-                response = client.get(url, headers=headers)
-                
-                if response.status_code != 200:
-                    logger.warning(f"Failed to fetch {url}: Status {response.status_code}")
-                    return {"url": url, "content": "", "error": f"HTTP {response.status_code}"}
+
+            # Simple retry loop for transient errors
+            retries = int(getattr(config, "MAX_RETRIES", 3))
+            for attempt in range(1, retries + 1):
+                try:
+                    with httpx.Client(timeout=config.MCP_FETCH_TIMEOUT, follow_redirects=True) as client:
+                        response = client.get(url, headers=headers)
+
+                        if response.status_code == 200:
+                            # Parse HTML on success
+                            soup = BeautifulSoup(response.text, "lxml")
+
+                            # Remove script and style elements
+                            for script in soup(["script", "style", "nav", "footer", "header"]):
+                                script.decompose()
+
+                            # Extract text
+                            text = soup.get_text(separator="\n", strip=True)
+
+                            # Clean up text
+                            lines = [line.strip() for line in text.split("\n") if line.strip()]
+                            content = "\n".join(lines)
+
+                            # Limit content length
+                            if len(content) > config.MAX_CONTENT_LENGTH:
+                                content = content[:config.MAX_CONTENT_LENGTH] + "..."
+
+                            logger.info(f"✓ Fetched {len(content)} characters from {url[:50]}...")
+
+                            return {
+                                "url": url,
+                                "content": content,
+                                "length": len(content),
+                                "status": "success"
+                            }
+
+                        # If 403/429/5xx, consider retrying
+                        if response.status_code in (429, 503) or 500 <= response.status_code < 600:
+                            logger.warning(f"Transient error fetching {url}: Status {response.status_code} (attempt {attempt}/{retries})")
+                            if attempt < retries:
+                                import time
+                                time.sleep(1 * attempt)
+                                continue
+                        # For other non-200 statuses, log and return
+                        logger.warning(f"Failed to fetch {url}: Status {response.status_code}")
+                        return {"url": url, "content": "", "error": f"HTTP {response.status_code}"}
+
+                except httpx.TimeoutException:
+                    logger.warning(f"Timeout fetching {url} (attempt {attempt}/{retries})")
+                    if attempt < retries:
+                        import time
+                        time.sleep(1 * attempt)
+                        continue
+                    return {"url": url, "content": "", "error": "Timeout"}
+                except Exception as e:
+                    logger.warning(f"Error fetching {url} (attempt {attempt}/{retries}): {e}")
+                    if attempt < retries:
+                        import time
+                        time.sleep(1 * attempt)
+                        continue
+                    return {"url": url, "content": "", "error": str(e)}
                 
                 # Parse HTML
                 soup = BeautifulSoup(response.text, "lxml")

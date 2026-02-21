@@ -3,7 +3,7 @@ Configuration Management for Multi-Agent RAG System
 """
 import os
 from pathlib import Path
-from typing import Optional
+from typing import Optional, List
 from pydantic import BaseModel, Field
 from dotenv import load_dotenv
 
@@ -21,7 +21,7 @@ class Config(BaseModel):
     
     # LLM Configuration
     OLLAMA_HOST: str = Field(default="http://localhost:11434")
-    OLLAMA_MODEL: str = Field(default="mistral:7b")
+    OLLAMA_MODEL: str = Field(default="llama3.2:3b")
     
     # Embedding Configuration
     EMBEDDING_MODEL: str = Field(default="all-MiniLM-L6-v2")
@@ -41,7 +41,11 @@ class Config(BaseModel):
     
     # Performance
     MAX_RETRIES: int = Field(default=3)
-    REQUEST_TIMEOUT: int = Field(default=30)
+    REQUEST_TIMEOUT: int = Field(default=600)
+
+    # Fallback models to try when the primary model runs out of memory
+    # Keep smaller models here; primary model is `OLLAMA_MODEL` above
+    FALLBACK_OLLAMA_MODELS: List[str] = Field(default_factory=lambda: ["mistral:2b", "mistral:1b"])
     
     def __init__(self, **kwargs):
         super().__init__(**kwargs)

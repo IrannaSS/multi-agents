@@ -3,7 +3,10 @@ Agent 1: URL Finder
 Searches the web and finds relevant URLs using DuckDuckGo
 """
 from typing import List, Dict
-from duckduckgo_search import DDGS
+try:
+    from ddgs import DDGS
+except Exception:
+    from duckduckgo_search import DDGS
 from logger import logger
 from config import config
 from llm_client import llm
@@ -69,15 +72,35 @@ Return ONLY the search queries, one per line, without numbering or explanation.
         """
         try:
             logger.info(f"🔍 Searching: {search_query}")
-            
-            results = list(self.search_client.text(
-                search_query,
-                max_results=config.WEB_SEARCH_MAX_RESULTS
-            ))
-            
+
+            # Try the search, with a couple attempts for transient failures
+            attempts = 2
+            results = []
+            for attempt in range(1, attempts + 1):
+                try:
+                    results = list(self.search_client.text(
+                        search_query,
+                        max_results=config.WEB_SEARCH_MAX_RESULTS
+                    ))
+                    break
+                except Exception as e:
+                    logger.warning(f"Search attempt {attempt} failed for '{search_query}': {e}")
+                    if attempt == attempts:
+                        logger.error(f"Error searching web: {e}")
+
+            # If no results, try a simple fallback: unquote and raw query
+            if not results:
+                fallback_query = search_query.replace('"', '')
+                if fallback_query != search_query:
+                    logger.info(f"Retrying without quotes: {fallback_query}")
+                    try:
+                        results = list(self.search_client.text(fallback_query, max_results=config.WEB_SEARCH_MAX_RESULTS))
+                    except Exception as e:
+                        logger.warning(f"Fallback search failed: {e}")
+
             logger.info(f"Found {len(results)} results")
             return results
-            
+
         except Exception as e:
             logger.error(f"Error searching web: {e}")
             return []
